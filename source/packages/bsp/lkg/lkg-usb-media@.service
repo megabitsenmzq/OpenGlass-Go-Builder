@@ -1,7 +1,7 @@
 [Unit]
 Description=LKG Go USB media on %I
 BindsTo=dev-%i.device
-After=dev-%i.device home-lkg-data.mount
+After=dev-%i.device home-lkg-data.mount lkg-usb-disk.service
 
 [Service]
 Type=oneshot

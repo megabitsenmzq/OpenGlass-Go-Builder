@@ -1,13 +1,65 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-STATE_PATH=/sys/class/udc/musb-hdrc.4.auto/state
 MARKER=/run/lkg-usb-disk-mode
+FORCE_MARKER=/run/lkg-usb-disk-requested
 DATA_MOUNT=/home/lkg/data
 
+udc_configured() {
+    for state in /sys/class/udc/*/state; do
+        [ -r "$state" ] || continue
+        if [ "$(cat "$state")" = "configured" ]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+remove_gadget() {
+    attempt=0
+    while [ -d /sys/module/g_mass_storage ]; do
+        if rmmod g_mass_storage 2>/dev/null; then
+            return 0
+        fi
+        attempt=$((attempt + 1))
+        if [ "$attempt" -ge 5 ]; then
+            return 1
+        fi
+        sleep 1
+    done
+    return 0
+}
+
+unmount_usb_media() {
+    if [ -x /usr/local/sbin/lkg-usb-media ]; then
+        /usr/local/sbin/lkg-usb-media unmount 2>/dev/null || true
+    fi
+}
+
+export_gadget() {
+    unmount_usb_media
+    if mountpoint -q "$DATA_MOUNT" && ! umount "$DATA_MOUNT"; then
+        logger -t lkg-usb-disk "Unable to unmount data partition; refusing USB export"
+        return 1
+    fi
+    if ! remove_gadget; then
+        logger -t lkg-usb-disk "Unable to reload USB gadget; refusing USB export"
+        return 1
+    fi
+    modprobe g_mass_storage \
+        file=/dev/mmcblk0p3 \
+        ro=0 \
+        removable=1 \
+        idVendor=0x1d6b \
+        idProduct=0x0104 \
+        iManufacturer=LKG \
+        iProduct=LKG_USB_Data \
+        iSerialNumber=LKGDATA || return 1
+}
+
 mount_local() {
-    rm -f "$MARKER"
-    if [ -d /sys/module/g_mass_storage ] && ! rmmod g_mass_storage; then
+    rm -f "$MARKER" "$FORCE_MARKER"
+    if ! remove_gadget; then
         logger -t lkg-usb-disk "Unable to remove USB gadget; refusing local data mount"
         return 1
     fi
@@ -28,33 +80,41 @@ desktop() {
         unit=lkg-usb-disk-test.service
     else
         logger -t lkg-usb-disk "No USB disk service found"
-        return 1
+        exec /usr/bin/systemctl restart --no-block lkg-menu.service
     fi
-    /usr/bin/systemctl restart "$unit" || return 1
-    : > "$MARKER"
+    /usr/bin/systemctl stop 'lkg-usb-media@*.service' 2>/dev/null || true
+    unmount_usb_media
+    : > "$FORCE_MARKER"
+    if ! /usr/bin/systemctl restart "$unit" || [ ! -f "$MARKER" ]; then
+        rm -f "$FORCE_MARKER" "$MARKER"
+        logger -t lkg-usb-disk "Unable to enter desktop USB mode; restoring local menu"
+        mount_local || true
+        if [ -e /etc/systemd/system/lkg-usb-media-rescan.service ]; then
+            /usr/bin/systemctl restart --no-block lkg-usb-media-rescan.service 2>/dev/null || true
+        fi
+        exec /usr/bin/systemctl restart --no-block lkg-menu.service
+    fi
     exec /usr/bin/systemctl restart lkg-usb-mode-watch.service
 }
 
 start() {
-    rm -f "$MARKER"
-    if mountpoint -q "$DATA_MOUNT" && ! umount "$DATA_MOUNT"; then
-        logger -t lkg-usb-disk "Unable to unmount data partition; refusing USB export"
-        return 1
+    forced=0
+    if [ -f "$FORCE_MARKER" ]; then
+        forced=1
+        rm -f "$FORCE_MARKER"
     fi
+    rm -f "$MARKER"
+    export_gadget || return 1
 
-    modprobe g_mass_storage \
-        file=/dev/mmcblk0p3 \
-        ro=0 \
-        removable=1 \
-        idVendor=0x1d6b \
-        idProduct=0x0104 \
-        iManufacturer=LKG \
-        iProduct=LKG_USB_Data \
-        iSerialNumber=LKGDATA || return 1
+    if [ "$forced" -eq 1 ]; then
+        : > "$MARKER"
+        logger -t lkg-usb-disk "Desktop USB mass-storage mode active"
+        return 0
+    fi
 
     count=0
     while [ "$count" -lt 5 ]; do
-        if [ -r "$STATE_PATH" ] && [ "$(cat "$STATE_PATH")" = "configured" ]; then
+        if udc_configured; then
             : > "$MARKER"
             logger -t lkg-usb-disk "USB host configured; keeping mass-storage mode and skipping menu"
             return 0
@@ -72,7 +132,7 @@ start() {
 
 stop() {
     rm -f "$MARKER"
-    rmmod g_mass_storage 2>/dev/null || true
+    remove_gadget 2>/dev/null || true
 }
 
 case "${1:-start}" in

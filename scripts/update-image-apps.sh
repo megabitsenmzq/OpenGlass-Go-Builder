@@ -64,6 +64,8 @@ done
     "$MOUNT/etc/systemd/system/lkg-menu.service"
 "${SUDO[@]}" install -o root -g root -m644 "$BLOBS/dufs.service" \
     "$MOUNT/etc/systemd/system/dufs.service"
+"${SUDO[@]}" install -o root -g root -m644 "$BLOBS/lkg-usb-media@.service" \
+    "$MOUNT/etc/systemd/system/lkg-usb-media@.service"
 "${SUDO[@]}" ln -sf ../lkg-usb-mode-watch.service \
     "$MOUNT/etc/systemd/system/multi-user.target.wants/lkg-usb-mode-watch.service"
 "${SUDO[@]}" install -d "$MOUNT/etc/systemd/system/poweroff.target.wants" \

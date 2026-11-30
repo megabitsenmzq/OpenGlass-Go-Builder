@@ -5,13 +5,47 @@ PATH=/usr/sbin:/usr/bin:/sbin:/bin
 MEDIA_ROOT=/home/lkg/data/media
 MOUNT_POINT=$MEDIA_ROOT/USB
 STATE_FILE=/run/lkg-usb-media-device
+LOCK_FILE=/run/lkg-usb-media.lock
+
+acquire_lock() {
+    exec 9>"$LOCK_FILE" || return 1
+    flock 9
+}
+
+supported_fs() {
+    case "$1" in
+        vfat|exfat|ntfs|ntfs3|ext2|ext3|ext4|iso9660|udf) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+try_mount() {
+    mount_type=$1
+    mount_options=$2
+    device=$3
+
+    if mount -t "$mount_type" -o "$mount_options" "$device" "$MOUNT_POINT"; then
+        return 0
+    fi
+    if [ "$mount_type" = "ntfs3" ]; then
+        if mount -t ntfs3 -o "$mount_options,force" "$device" "$MOUNT_POINT"; then
+            return 0
+        fi
+        if command -v mount.ntfs >/dev/null 2>&1; then
+            mount -t ntfs -o "$mount_options" "$device" "$MOUNT_POINT" && return 0
+        fi
+    fi
+    return 1
+}
 
 add() {
     name=$1
     device=/dev/$name
     fs_type=
+    mount_type=
     options=ro,nosuid,nodev,noexec
 
+    acquire_lock || return 1
     [ -b "$device" ] || return 0
     mountpoint -q /home/lkg/data || return 0
     [ -d "$MEDIA_ROOT" ] || return 0
@@ -19,13 +53,20 @@ add() {
     fs_type=$(blkid -o value -s TYPE "$device" 2>/dev/null || true)
     [ -n "$fs_type" ] || return 0
     case "$fs_type" in
-        vfat|exfat)
+        vfat)
+            mount_type=vfat
+            options="$options,uid=1000,gid=1000,fmask=0133,dmask=0022,utf8"
+            ;;
+        exfat)
+            mount_type=exfat
             options="$options,uid=1000,gid=1000,fmask=0133,dmask=0022,iocharset=utf8"
             ;;
         ntfs|ntfs3)
-            options="$options,uid=1000,gid=1000,fmask=0133,dmask=0022"
+            mount_type=ntfs3
+            options="$options,uid=1000,gid=1000,fmask=0133,dmask=0022,iocharset=utf8"
             ;;
         ext2|ext3|ext4|iso9660|udf)
+            mount_type=$fs_type
             ;;
         *)
             logger -t lkg-usb-media "Skipping unsupported USB filesystem $fs_type on $device"
@@ -34,11 +75,11 @@ add() {
     esac
     mkdir -p "$MOUNT_POINT" || return 1
     attempt=0
-    while ! mount -t "$fs_type" -o "$options" "$device" "$MOUNT_POINT"; do
+    while ! try_mount "$mount_type" "$options" "$device"; do
         attempt=$((attempt + 1))
         if [ "$attempt" -ge 3 ]; then
             rmdir "$MOUNT_POINT" 2>/dev/null || true
-            logger -t lkg-usb-media "Unable to mount $device as $fs_type"
+            logger -t lkg-usb-media "Unable to mount $device as $mount_type"
             return 1
         fi
         sleep 1
@@ -51,11 +92,12 @@ remove() {
     name=$1
     mounted=
 
+    acquire_lock || return 1
     [ -f "$STATE_FILE" ] || return 0
     mounted=$(cat "$STATE_FILE")
     [ "$mounted" = "$name" ] || return 0
     if mountpoint -q "$MOUNT_POINT"; then
-        if ! umount -l "$MOUNT_POINT"; then
+        if ! umount "$MOUNT_POINT" 2>/dev/null && ! umount -l "$MOUNT_POINT"; then
             logger -t lkg-usb-media "Unable to unmount $MOUNT_POINT"
             return 1
         fi
@@ -65,11 +107,58 @@ remove() {
     logger -t lkg-usb-media "Removed $name from $MOUNT_POINT"
 }
 
+unmount() {
+    acquire_lock || return 1
+    if mountpoint -q "$MOUNT_POINT"; then
+        if ! umount "$MOUNT_POINT" 2>/dev/null && ! umount -l "$MOUNT_POINT"; then
+            logger -t lkg-usb-media "Unable to unmount $MOUNT_POINT"
+            return 1
+        fi
+    fi
+    rm -f "$STATE_FILE"
+    rmdir "$MOUNT_POINT" 2>/dev/null || true
+    logger -t lkg-usb-media "Unmounted $MOUNT_POINT"
+}
+
+rescan_candidate() {
+    name=$1
+    device=/dev/$name
+    fs_type=
+
+    [ -b "$device" ] || return 0
+    fs_type=$(blkid -o value -s TYPE "$device" 2>/dev/null || true)
+    supported_fs "$fs_type" || return 0
+    if [ -d /run/systemd/system ] && [ -e /etc/systemd/system/lkg-usb-media@.service ]; then
+        systemctl restart "lkg-usb-media@${name}.service" || true
+    else
+        add "$name" || true
+    fi
+}
+
 rescan() {
-    for path in /sys/class/block/sd*; do
+    mountpoint -q /home/lkg/data || return 0
+    [ -d "$MEDIA_ROOT" ] || return 0
+    mountpoint -q "$MOUNT_POINT" && return 0
+
+    for path in /sys/class/block/sd*[0-9]; do
         [ -e "$path" ] || continue
-        add "${path##*/}" || true
-        mountpoint -q "$MOUNT_POINT" && break
+        rescan_candidate "${path##*/}"
+        mountpoint -q "$MOUNT_POINT" && return 0
+    done
+
+    for path in /sys/class/block/sd[a-z]; do
+        [ -e "$path" ] || continue
+        name=${path##*/}
+        has_partition=0
+        for part in "/sys/class/block/${name}"[0-9]*; do
+            if [ -e "$part" ]; then
+                has_partition=1
+                break
+            fi
+        done
+        [ "$has_partition" -eq 0 ] || continue
+        rescan_candidate "$name"
+        mountpoint -q "$MOUNT_POINT" && return 0
     done
     return 0
 }
@@ -77,6 +166,7 @@ rescan() {
 case "${1:-}" in
     add) add "$2" ;;
     remove) remove "$2" ;;
+    unmount) unmount ;;
     rescan) rescan ;;
     *) exit 2 ;;
 esac

@@ -191,6 +191,9 @@ test -L "$MOUNT/etc/systemd/user/default.target.wants/pipewire-pulse.service"
 test -L "$MOUNT/etc/systemd/user/pipewire.service.wants/wireplumber.service"
 cmp "$BLOBS/lkg-usb-media" "$MOUNT/usr/local/sbin/lkg-usb-media"
 sh -n "$MOUNT/usr/local/sbin/lkg-usb-media"
+cmp "$BLOBS/lkg-usb-media@.service" "$MOUNT/etc/systemd/system/lkg-usb-media@.service"
+"${SUDO[@]}" grep -qx 'After=dev-%i.device home-lkg-data.mount lkg-usb-disk.service' \
+    "$MOUNT/etc/systemd/system/lkg-usb-media@.service"
 cmp "$BLOBS/lkg-sway-setup" "$MOUNT/usr/local/sbin/lkg-sway-setup"
 sh -n "$MOUNT/usr/local/sbin/lkg-sway-setup"
 for script in lkg-screenshot lkg-volume lkg-window-menu lkg-gst-play lkg-vnc; do

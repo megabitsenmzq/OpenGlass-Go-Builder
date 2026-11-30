@@ -81,6 +81,8 @@ mkdir -p "$OUTPUT_DIR"
     "$OUTPUT_DIR/lkg-wifi-restore"
 "${SUDO[@]}" install -m 0755 "$PROJECT_ROOT/source/packages/bsp/lkg/lkg-usb-media" \
     "$OUTPUT_DIR/lkg-usb-media"
+"${SUDO[@]}" install -m 0644 "$PROJECT_ROOT/source/packages/bsp/lkg/lkg-usb-media@.service" \
+    "$OUTPUT_DIR/lkg-usb-media@.service"
 "${SUDO[@]}" install -m 0755 "$PROJECT_ROOT/source/packages/bsp/lkg/lkg-sway-setup" \
     "$OUTPUT_DIR/lkg-sway-setup"
 "${SUDO[@]}" install -m 0755 "$PROJECT_ROOT/source/packages/bsp/lkg/lkg-usb-disk" \
