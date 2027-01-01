@@ -58,8 +58,12 @@ done
     echo "--clean cannot be combined with --apps-only" >&2
     exit 2
 }
-if [ -f "$PROJECT_ROOT/.gitmodules" ] && [ -e "$PROJECT_ROOT/.git" ] && [ ! -e "$PROJECT_ROOT/apps/.git" ]; then
-    git -C "$PROJECT_ROOT" submodule update --init --recursive apps
+if [ -f "$PROJECT_ROOT/.gitmodules" ] && [ -e "$PROJECT_ROOT/.git" ]; then
+    for sub in apps apps-extra; do
+        if [ ! -e "$PROJECT_ROOT/$sub/.git" ]; then
+            git -C "$PROJECT_ROOT" submodule update --init --recursive "$sub"
+        fi
+    done
 fi
 
 if [ -z "${LKG_REPO_COMMIT:-}" ] && git -C "$PROJECT_ROOT" rev-parse HEAD >/dev/null 2>&1; then
@@ -70,6 +74,11 @@ if [ -z "${LKG_APPS_COMMIT:-}" ] && [ -e "$PROJECT_ROOT/apps/.git" ] && \
     git -C "$PROJECT_ROOT/apps" rev-parse HEAD >/dev/null 2>&1; then
     LKG_APPS_COMMIT=$(git -C "$PROJECT_ROOT/apps" rev-parse HEAD)
     export LKG_APPS_COMMIT
+fi
+if [ -z "${LKG_APPS_EXTRA_COMMIT:-}" ] && [ -e "$PROJECT_ROOT/apps-extra/.git" ] && \
+    git -C "$PROJECT_ROOT/apps-extra" rev-parse HEAD >/dev/null 2>&1; then
+    LKG_APPS_EXTRA_COMMIT=$(git -C "$PROJECT_ROOT/apps-extra" rev-parse HEAD)
+    export LKG_APPS_EXTRA_COMMIT
 fi
 
 mkdir -p "$PROJECT_ROOT/dist"
@@ -198,13 +207,18 @@ case "$(uname -s)" in
                 --exclude='*.o' --exclude='build' \
                 -C "$PROJECT_ROOT" apps | \
                 limactl shell "$VM_NAME" -- tar -xf - -C "$REMOTE_PROJECT"
+            COPYFILE_DISABLE=1 tar -cf - \
+                --exclude='.git' --exclude='.DS_Store' --exclude='._*' \
+                --exclude='*.o' --exclude='build' --exclude='dist' --exclude='release' \
+                -C "$PROJECT_ROOT" apps-extra | \
+                limactl shell "$VM_NAME" -- tar -xf - -C "$REMOTE_PROJECT"
 
             REMOTE_ENV=()
             for var in \
                 LKG_DUFS_ARCHIVE_URL \
                 LKG_RTL8723DS_FW_URL LKG_RTL8723DS_CONFIG_URL \
                 LKG_USER_PASSWORD LKG_ROOT_PASSWORD \
-                LKG_APPS_COMMIT LKG_REPO_COMMIT; do
+                LKG_APPS_COMMIT LKG_APPS_EXTRA_COMMIT LKG_REPO_COMMIT; do
                 if [ -n "${!var:-}" ]; then
                     REMOTE_ENV+=("$var=${!var}")
                 fi

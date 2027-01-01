@@ -187,8 +187,8 @@ bash "$PROJECT_ROOT/scripts/verify-image.sh" "$DIST_DIR/$IMAGE_NAME" \
 
 (
     cd "$PROJECT_ROOT"
-    find apps \
-        \( -name .git -o -name build -o -name .DS_Store -o -name '._*' -o -name '*.o' \) -prune \
+    find apps apps-extra/music \
+        \( -name .git -o -name build -o -name dist -o -name release -o -name .DS_Store -o -name '._*' -o -name '*.o' \) -prune \
         -o -type f -print0 | sort -z | xargs -0 sha256sum
 ) > "$DIST_DIR/app-sources.sha256"
 
@@ -199,6 +199,10 @@ fi
 APPS_COMMIT=${LKG_APPS_COMMIT:-}
 if [ -z "$APPS_COMMIT" ] && [ -e "$PROJECT_ROOT/apps/.git" ]; then
     APPS_COMMIT=$(git -C "$PROJECT_ROOT/apps" rev-parse HEAD 2>/dev/null || true)
+fi
+APPS_EXTRA_COMMIT=${LKG_APPS_EXTRA_COMMIT:-}
+if [ -z "$APPS_EXTRA_COMMIT" ] && [ -e "$PROJECT_ROOT/apps-extra/.git" ]; then
+    APPS_EXTRA_COMMIT=$(git -C "$PROJECT_ROOT/apps-extra" rev-parse HEAD 2>/dev/null || true)
 fi
 
 (
@@ -227,6 +231,11 @@ fi
         else
             printf 'Applications: apps source directory (no Git metadata)\n'
         fi
+        if [ -n "$APPS_EXTRA_COMMIT" ]; then
+            printf 'Extra applications commit: %s\n' "$APPS_EXTRA_COMMIT"
+        else
+            printf 'Extra applications: apps-extra source directory (no Git metadata)\n'
+        fi
         printf 'dufs version: %s\n' "$DUFS_VERSION"
         printf 'dufs archive SHA-256: %s\n' "$DUFS_ARCHIVE_SHA256"
         printf 'dufs binary SHA-256: %s\n' "$DUFS_BINARY_SHA256"
@@ -236,7 +245,7 @@ fi
         printf 'Static image verification: passed\n'
         (
             cd "$ARMBIAN_DIR/packages/blobs/lkg"
-            sha256sum lkg-menu lkg-player lkg-mcu
+            sha256sum lkg-menu lkg-player lkg-mcu default-apps/music/music-app
         )
     } > build-manifest.txt
 )

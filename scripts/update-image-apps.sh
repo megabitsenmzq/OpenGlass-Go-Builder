@@ -43,6 +43,14 @@ done
 "${SUDO[@]}" install -o 1000 -g 1000 -m755 "$BLOBS/lkg-menu" "$MOUNT/home/lkg/bin/lkg-menu"
 "${SUDO[@]}" install -o 1000 -g 1000 -m755 "$BLOBS/lkg-player" "$MOUNT/home/lkg/bin/lkg-player"
 "${SUDO[@]}" install -o root -g root -m755 "$BLOBS/lkg-mcu" "$MOUNT/usr/local/bin/lkg-mcu"
+"${SUDO[@]}" rm -rf "$MOUNT/usr/share/lkg/default-apps/music"
+"${SUDO[@]}" install -d -o root -g root -m755 \
+    "$MOUNT/usr/share/lkg/default-apps/music" \
+    "$MOUNT/usr/share/lkg/default-apps/music/music"
+"${SUDO[@]}" install -o root -g root -m755 "$BLOBS/default-apps/music/music-app" \
+    "$MOUNT/usr/share/lkg/default-apps/music/music-app"
+"${SUDO[@]}" install -o root -g root -m644 "$BLOBS/default-apps/music/app.json" \
+    "$MOUNT/usr/share/lkg/default-apps/music/app.json"
 "${SUDO[@]}" install -o root -g root -m755 "$BLOBS/lkg-shutdown-prepare" "$MOUNT/usr/local/sbin/lkg-shutdown-prepare"
 "${SUDO[@]}" install -o root -g root -m755 "$BLOBS/lkg-wifi" "$MOUNT/usr/local/sbin/lkg-wifi"
 "${SUDO[@]}" install -o root -g root -m755 "$BLOBS/lkg-wifi-restore" "$MOUNT/usr/local/sbin/lkg-wifi-restore"

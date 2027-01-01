@@ -77,6 +77,7 @@ test -L "$MOUNT/etc/systemd/system/multi-user.target.wants/home-lkg-data.mount"
 "${SUDO[@]}" grep -qx 'CONFIG_MARKER=/var/lib/lkg/config-initialized' "$MOUNT/usr/local/sbin/lkg-firstboot-storage"
 "${SUDO[@]}" grep -qx 'OVERLAY_MARKER=/var/lib/lkg/overlayroot-initialized' "$MOUNT/usr/local/sbin/lkg-firstboot-storage"
 "${SUDO[@]}" grep -qx 'DATA_PART=/dev/mmcblk0p3' "$MOUNT/usr/local/sbin/lkg-firstboot-storage"
+"${SUDO[@]}" grep -q '/usr/share/lkg/default-apps' "$MOUNT/usr/local/sbin/lkg-firstboot-storage"
 "${SUDO[@]}" grep -qx '        file=/dev/mmcblk0p3 \\' "$MOUNT/usr/local/sbin/lkg-usb-disk"
 "${SUDO[@]}" grep -qx '        iManufacturer=LKG \\' "$MOUNT/usr/local/sbin/lkg-usb-disk"
 "${SUDO[@]}" grep -q '30-lkg-wifi.yaml' "$MOUNT/usr/local/sbin/lkg-wifi-restore"
@@ -168,11 +169,16 @@ test ! -e "$MOUNT/usr/local/sbin/lkg-usb-desktop"
 cmp "$BLOBS/lkg-menu" "$MOUNT/home/lkg/bin/lkg-menu"
 cmp "$BLOBS/lkg-player" "$MOUNT/home/lkg/bin/lkg-player"
 cmp "$BLOBS/lkg-mcu" "$MOUNT/usr/local/bin/lkg-mcu"
+cmp "$BLOBS/default-apps/music/music-app" "$MOUNT/usr/share/lkg/default-apps/music/music-app"
+cmp "$BLOBS/default-apps/music/app.json" "$MOUNT/usr/share/lkg/default-apps/music/app.json"
+test -d "$MOUNT/usr/share/lkg/default-apps/music/music"
+"${SUDO[@]}" python3 -B -c 'import json, sys; data = json.load(open(sys.argv[1])); assert data.get("exec") == "music-app", data' \
+    "$MOUNT/usr/share/lkg/default-apps/music/app.json"
 "${SUDO[@]}" chroot "$MOUNT" /home/lkg/bin/lkg-menu --help >/dev/null
 "${SUDO[@]}" chroot "$MOUNT" /home/lkg/bin/lkg-player --help >/dev/null
 "${SUDO[@]}" chroot "$MOUNT" /usr/local/bin/lkg-mcu --help >/dev/null
 if "${SUDO[@]}" chroot "$MOUNT" bash -c \
-    'ldd /home/lkg/bin/lkg-menu /home/lkg/bin/lkg-player /usr/local/bin/lkg-mcu | grep "not found"'; then
+    'ldd /home/lkg/bin/lkg-menu /home/lkg/bin/lkg-player /usr/local/bin/lkg-mcu /usr/share/lkg/default-apps/music/music-app | grep "not found"'; then
     echo "Image application dynamic library check failed" >&2
     exit 1
 fi

@@ -1,3 +1,6 @@
 [submodule "apps"]
 	path = apps
 	url = https://github.com/megabitsenmzq/OpenGlass-Go-Apps.git
+[submodule "apps-extra"]
+	path = apps-extra
+	url = https://github.com/megabitsenmzq/OpenGlass-Go-Apps-Extra.git

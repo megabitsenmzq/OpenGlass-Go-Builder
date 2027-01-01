@@ -66,6 +66,17 @@ if [ -f "$DATA_MARKER" ] && [ -f "$OVERLAY_MARKER" ]; then
     exit 0
 fi
 
+if [ -d /usr/share/lkg/default-apps ]; then
+    for app_src in /usr/share/lkg/default-apps/*; do
+        [ -d "$app_src" ] || continue
+        app_name=$(basename "$app_src")
+        app_dst="$DATA_MOUNT/apps/$app_name"
+        if [ ! -e "$app_dst" ]; then
+            cp -r --no-preserve=ownership,mode "$app_src" "$app_dst"
+        fi
+    done
+fi
+
 cat > /etc/overlayroot.conf <<'EOF'
 overlayroot_cfgdisk="disabled"
 overlayroot="tmpfs:recurse=0"

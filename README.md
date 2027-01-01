@@ -106,7 +106,7 @@ cd OpenGlass-Go-Builder
 ./build.sh --clean --compress
 ```
 
-The build initializes the `apps` submodule automatically, downloads and verifies remaining dependencies, compiles the applications and system image, runs static verification, and writes outputs to `dist/`.
+The build initializes the `apps` and `apps-extra` submodules automatically, downloads and verifies remaining dependencies, compiles the applications and system image, runs static verification, and writes outputs to `dist/`.
 
 ### macOS
 

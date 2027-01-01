@@ -40,12 +40,18 @@ for app in lkg-menu lkg-player lkg-mcu; do
         exit 1
     }
 done
+EXTRA_APP_SOURCE_ROOT="$PROJECT_ROOT/apps-extra"
+[ -d "$EXTRA_APP_SOURCE_ROOT/music" ] || {
+    echo "Missing extra application source: $EXTRA_APP_SOURCE_ROOT/music (run: git submodule update --init --recursive apps-extra)" >&2
+    exit 1
+}
 
 "${SUDO[@]}" rm -rf "$CHROOT_DIR/root/lkg-app-src"
-"${SUDO[@]}" mkdir -p "$CHROOT_DIR/root/lkg-app-src"
+"${SUDO[@]}" mkdir -p "$CHROOT_DIR/root/lkg-app-src" "$CHROOT_DIR/root/lkg-app-src/apps-extra"
 for app in lkg-menu lkg-player lkg-mcu; do
     "${SUDO[@]}" cp -a "$APP_SOURCE_ROOT/$app" "$CHROOT_DIR/root/lkg-app-src/"
 done
+"${SUDO[@]}" cp -a "$EXTRA_APP_SOURCE_ROOT/music" "$CHROOT_DIR/root/lkg-app-src/apps-extra/"
 
 "${SUDO[@]}" chroot "$CHROOT_DIR" bash -lc \
     'make -C /root/lkg-app-src/lkg-menu clean && make -C /root/lkg-app-src/lkg-menu -j"$(nproc)"'
@@ -53,6 +59,8 @@ done
     'make -C /root/lkg-app-src/lkg-player clean && make -C /root/lkg-app-src/lkg-player -j"$(nproc)"'
 "${SUDO[@]}" chroot "$CHROOT_DIR" bash -lc \
     'make -C /root/lkg-app-src/lkg-mcu clean && make -C /root/lkg-app-src/lkg-mcu -j"$(nproc)"'
+"${SUDO[@]}" chroot "$CHROOT_DIR" bash -lc \
+    'make -C /root/lkg-app-src/apps-extra/music LKG_SDK_DIR=/root/lkg-app-src/lkg-menu/sdk clean all'
 
 mkdir -p "$OUTPUT_DIR"
 "${SUDO[@]}" install -m 0755 "$CHROOT_DIR/root/lkg-app-src/lkg-menu/lkg-menu" \
@@ -61,6 +69,12 @@ mkdir -p "$OUTPUT_DIR"
     "$OUTPUT_DIR/lkg-player"
 "${SUDO[@]}" install -m 0755 "$CHROOT_DIR/root/lkg-app-src/lkg-mcu/lkg-mcu" \
     "$OUTPUT_DIR/lkg-mcu"
+"${SUDO[@]}" rm -rf "$OUTPUT_DIR/default-apps/music"
+"${SUDO[@]}" install -d "$OUTPUT_DIR/default-apps/music" "$OUTPUT_DIR/default-apps/music/music"
+"${SUDO[@]}" install -m 0755 "$CHROOT_DIR/root/lkg-app-src/apps-extra/music/dist/music/music-app" \
+    "$OUTPUT_DIR/default-apps/music/music-app"
+"${SUDO[@]}" install -m 0644 "$CHROOT_DIR/root/lkg-app-src/apps-extra/music/dist/music/app.json" \
+    "$OUTPUT_DIR/default-apps/music/app.json"
 "${SUDO[@]}" install -m 0755 "$PROJECT_ROOT/source/packages/bsp/lkg/lkg-shutdown-prepare" \
     "$OUTPUT_DIR/lkg-shutdown-prepare"
 "${SUDO[@]}" install -m 0644 "$PROJECT_ROOT/source/packages/bsp/lkg/lkg-shutdown-prepare.service" \
@@ -96,11 +110,11 @@ mkdir -p "$OUTPUT_DIR"
 "${SUDO[@]}" chroot "$CHROOT_DIR" /root/lkg-app-src/lkg-player/lkg-player --help >/dev/null
 "${SUDO[@]}" chroot "$CHROOT_DIR" /root/lkg-app-src/lkg-mcu/lkg-mcu --help >/dev/null
 if "${SUDO[@]}" chroot "$CHROOT_DIR" bash -lc \
-    'ldd /root/lkg-app-src/lkg-menu/lkg-menu /root/lkg-app-src/lkg-player/lkg-player /root/lkg-app-src/lkg-mcu/lkg-mcu | grep "not found"'; then
+    'ldd /root/lkg-app-src/lkg-menu/lkg-menu /root/lkg-app-src/lkg-player/lkg-player /root/lkg-app-src/lkg-mcu/lkg-mcu /root/lkg-app-src/apps-extra/music/dist/music/music-app | grep "not found"'; then
     echo "Application dynamic library check failed" >&2
     exit 1
 fi
 
 "${SUDO[@]}" chroot "$CHROOT_DIR" dpkg-query -W -f='${Package}\t${Version}\n' \
     > "$OUTPUT_DIR/app-build-packages.txt"
-sha256sum "$OUTPUT_DIR/lkg-menu" "$OUTPUT_DIR/lkg-player" "$OUTPUT_DIR/lkg-mcu"
+sha256sum "$OUTPUT_DIR/lkg-menu" "$OUTPUT_DIR/lkg-player" "$OUTPUT_DIR/lkg-mcu" "$OUTPUT_DIR/default-apps/music/music-app"
