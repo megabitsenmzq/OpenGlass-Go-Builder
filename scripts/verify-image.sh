@@ -174,11 +174,15 @@ cmp "$BLOBS/default-apps/music/app.json" "$MOUNT/usr/share/lkg/default-apps/musi
 test -d "$MOUNT/usr/share/lkg/default-apps/music/music"
 "${SUDO[@]}" python3 -B -c 'import json, sys; data = json.load(open(sys.argv[1])); assert data.get("exec") == "music-app", data' \
     "$MOUNT/usr/share/lkg/default-apps/music/app.json"
+cmp "$BLOBS/default-apps/wireless-display/wireless-display" "$MOUNT/usr/share/lkg/default-apps/wireless-display/wireless-display"
+cmp "$BLOBS/default-apps/wireless-display/app.json" "$MOUNT/usr/share/lkg/default-apps/wireless-display/app.json"
+"${SUDO[@]}" python3 -B -c 'import json, sys; data = json.load(open(sys.argv[1])); assert data.get("exec") == "wireless-display" and data.get("render") == "hosted", data' \
+    "$MOUNT/usr/share/lkg/default-apps/wireless-display/app.json"
 "${SUDO[@]}" chroot "$MOUNT" /home/lkg/bin/lkg-menu --help >/dev/null
 "${SUDO[@]}" chroot "$MOUNT" /home/lkg/bin/lkg-player --help >/dev/null
 "${SUDO[@]}" chroot "$MOUNT" /usr/local/bin/lkg-mcu --help >/dev/null
 if "${SUDO[@]}" chroot "$MOUNT" bash -c \
-    'ldd /home/lkg/bin/lkg-menu /home/lkg/bin/lkg-player /usr/local/bin/lkg-mcu /usr/share/lkg/default-apps/music/music-app | grep "not found"'; then
+    'ldd /home/lkg/bin/lkg-menu /home/lkg/bin/lkg-player /usr/local/bin/lkg-mcu /usr/share/lkg/default-apps/music/music-app /usr/share/lkg/default-apps/wireless-display/wireless-display | grep "not found"'; then
     echo "Image application dynamic library check failed" >&2
     exit 1
 fi

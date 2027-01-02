@@ -187,7 +187,7 @@ bash "$PROJECT_ROOT/scripts/verify-image.sh" "$DIST_DIR/$IMAGE_NAME" \
 
 (
     cd "$PROJECT_ROOT"
-    find apps apps-extra/music \
+    find apps apps-extra/music apps-extra/wireless-display \
         \( -name .git -o -name build -o -name dist -o -name release -o -name .DS_Store -o -name '._*' -o -name '*.o' \) -prune \
         -o -type f -print0 | sort -z | xargs -0 sha256sum
 ) > "$DIST_DIR/app-sources.sha256"
@@ -245,7 +245,7 @@ fi
         printf 'Static image verification: passed\n'
         (
             cd "$ARMBIAN_DIR/packages/blobs/lkg"
-            sha256sum lkg-menu lkg-player lkg-mcu default-apps/music/music-app
+            sha256sum lkg-menu lkg-player lkg-mcu default-apps/music/music-app default-apps/wireless-display/wireless-display
         )
     } > build-manifest.txt
 )

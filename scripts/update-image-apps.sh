@@ -51,6 +51,13 @@ done
     "$MOUNT/usr/share/lkg/default-apps/music/music-app"
 "${SUDO[@]}" install -o root -g root -m644 "$BLOBS/default-apps/music/app.json" \
     "$MOUNT/usr/share/lkg/default-apps/music/app.json"
+"${SUDO[@]}" rm -rf "$MOUNT/usr/share/lkg/default-apps/wireless-display"
+"${SUDO[@]}" install -d -o root -g root -m755 \
+    "$MOUNT/usr/share/lkg/default-apps/wireless-display"
+"${SUDO[@]}" install -o root -g root -m755 "$BLOBS/default-apps/wireless-display/wireless-display" \
+    "$MOUNT/usr/share/lkg/default-apps/wireless-display/wireless-display"
+"${SUDO[@]}" install -o root -g root -m644 "$BLOBS/default-apps/wireless-display/app.json" \
+    "$MOUNT/usr/share/lkg/default-apps/wireless-display/app.json"
 "${SUDO[@]}" install -o root -g root -m755 "$BLOBS/lkg-shutdown-prepare" "$MOUNT/usr/local/sbin/lkg-shutdown-prepare"
 "${SUDO[@]}" install -o root -g root -m755 "$BLOBS/lkg-wifi" "$MOUNT/usr/local/sbin/lkg-wifi"
 "${SUDO[@]}" install -o root -g root -m755 "$BLOBS/lkg-wifi-restore" "$MOUNT/usr/local/sbin/lkg-wifi-restore"
